@@ -37,6 +37,9 @@
       "[with-mtx]": {
         "multitenancy": true
       }
+    },
+    "features": {
+      "legacy_db_results": false
     }
   }
 }
