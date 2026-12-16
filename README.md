@@ -80,6 +80,8 @@ npm install
 npm run build          # = mbt build → mta_archives/btp-bookshop-mte.mtar
 cf login ...
 npm run deploy         # = cf deploy mta_archives/btp-bookshop-mte.mtar
+# or both in one go:
+npm run bd             # = npm run build && npm run deploy
 ```
 
 ### Subscribe

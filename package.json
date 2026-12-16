@@ -24,6 +24,7 @@
     "build:cds": "cds build --production",
     "build": "mbt build -t mta_archives --mtar btp-bookshop-mte.mtar",
     "deploy": "cf deploy mta_archives/btp-bookshop-mte.mtar",
+    "bd": "npm run build && npm run deploy",
     "undeploy": "cf undeploy btp-bookshop-mte --delete-services --delete-service-keys --delete-service-brokers"
   },
   "cds": {
