@@ -16,6 +16,23 @@
     dialog.user td { word-break: break-all; }
     dialog.user .actions { text-align: right; margin-top: 16px; }
     dialog.user .actions button { margin: 0 0 0 6px; }
+    .tabs { margin-bottom: 16px; }
+    .tabs button { margin: 0 6px 0 0; padding: 6px 16px; }
+    .inventory { font-size: 14px; position: relative; left: 50%; transform: translateX(-50%); width: min(1180px, 96vw); }
+    .inventory table { width: 100%; }
+    .inventory th, .inventory td { padding: 4px 6px; vertical-align: middle; }
+    .inventory input, .inventory select { margin: 0; padding: 4px 6px; height: auto; font-size: 14px; }
+    .inventory input.num { width: 5.5em; text-align: right; display: inline-block; }
+    .inventory select { width: 10em; }
+    .inventory .nowrap { white-space: nowrap; }
+    .inventory button { margin: 0 2px; padding: 4px 10px; font-size: 13px; }
+    .inventory tr.dirty td { background: rgba(255, 200, 0, .12); }
+    .inventory tr.new td { background: rgba(0, 114, 206, .07); }
+    .inventory .low { color: #d00; font-weight: bold; }
+    .inventory .err { color: #d00; font-size: 12px; }
+    .inv-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+    .inv-head input { margin: 0; max-width: 260px; }
+    .inv-msg { margin-left: auto; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
   <script type="module" src="app.js"></script>
@@ -52,6 +69,13 @@
 
     <h1> Capire Books </h1>
 
+    <div class="tabs" v-if="isAdmin">
+      <button :class="{ 'muted-button': view !== 'shop' }" @click="view = 'shop'"> Shop </button>
+      <button :class="{ 'muted-button': view !== 'inventory' }" @click="openInventory()"> Manage inventory </button>
+    </div>
+
+    <div v-show="view === 'shop'">
+
     <input type="text" placeholder="Search..." @input="fetch($event.target.value)">
 
     <table class="hovering">
@@ -85,6 +109,54 @@
     </div>
     <div v-else>
       ( click on a row to see details... )
+    </div>
+
+    </div> <!-- shop -->
+
+    <!-- Inventory management, admins only (AdminService via /rest/admin) -->
+    <div v-if="isAdmin && view === 'inventory'" class="inventory">
+      <div class="inv-head">
+        <input type="text" placeholder="Filter by title or author..." v-model="inv.filter">
+        <label><input type="checkbox" v-model="inv.lowOnly"> low stock only (&lt; {{ LOW_STOCK }}) </label>
+        <span class="inv-msg" :class="inv.msgClass"> {{ inv.msg }} </span>
+        <button class="muted-button" @click="loadInventory()" title="Reload from server"> Reload </button>
+      </div>
+
+      <table>
+        <thead>
+          <tr><th> ID </th><th> Title </th><th> Author </th><th> Genre </th><th> Stock </th><th> Price </th><th> Currency </th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in filteredRows" :key="r.ID" :class="{ dirty: isDirty(r) }">
+            <td> {{ r.ID }} </td>
+            <td><input v-model="r.title"><div class="err" v-if="r.error"> {{ r.error }} </div></td>
+            <td><select v-model="r.author_ID"><option v-for="a in inv.authors" :value="a.ID"> {{ a.name }} </option></select></td>
+            <td><select v-model="r.genre_ID"><option :value="null"> – </option><option v-for="g in inv.genres" :value="g.ID"> {{ g.name }} </option></select></td>
+            <td class="nowrap">
+              <input class="num" type="number" min="0" v-model.number="r.stock" :class="{ low: r.stock < LOW_STOCK }">
+              <button class="muted-button" @click="restock(r, 10)" title="Add 10 to stock and save"> +10 </button>
+            </td>
+            <td><input class="num" type="number" step="0.01" min="1" max="111" v-model.number="r.price"></td>
+            <td><select v-model="r.currency_code" style="width:6em"><option v-for="c in inv.currencies" :value="c.code"> {{ c.code }} </option></select></td>
+            <td class="nowrap">
+              <button :class="{ 'muted-button': !isDirty(r) }" :disabled="!isDirty(r) || r.saving" @click="saveRow(r)"> Save </button>
+              <button class="muted-button" :disabled="!isDirty(r)" @click="resetRow(r)" title="Discard changes"> ↺ </button>
+              <button class="muted-button" @click="deleteRow(r)" title="Delete book"> ✕ </button>
+            </td>
+          </tr>
+          <tr class="new">
+            <td> new </td>
+            <td><input v-model="inv.draft.title" placeholder="Title"><div class="err" v-if="inv.draft.error"> {{ inv.draft.error }} </div></td>
+            <td><select v-model="inv.draft.author_ID"><option :value="undefined" disabled> Author… </option><option v-for="a in inv.authors" :value="a.ID"> {{ a.name }} </option></select></td>
+            <td><select v-model="inv.draft.genre_ID"><option :value="null"> – </option><option v-for="g in inv.genres" :value="g.ID"> {{ g.name }} </option></select></td>
+            <td><input class="num" type="number" min="0" v-model.number="inv.draft.stock"></td>
+            <td><input class="num" type="number" step="0.01" min="1" max="111" v-model.number="inv.draft.price"></td>
+            <td><select v-model="inv.draft.currency_code" style="width:6em"><option v-for="c in inv.currencies" :value="c.code"> {{ c.code }} </option></select></td>
+            <td><button @click="addBook()"> Add book </button></td>
+          </tr>
+        </tbody>
+      </table>
+      <p><small> {{ inv.rows.length }} books · changed rows are highlighted · price must be between 1 and 111, stock ≥ 0 </small></p>
     </div>
 
   </div>

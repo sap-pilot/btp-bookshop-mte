@@ -114,6 +114,20 @@ The details come from `GET /rest/user/me` (`srv/user-service.cds`), which reads 
 
 With `cds watch`, the bar shows mocked users with IdP `mocked`. There's no approuter in that setup, so the log off buttons are hidden.
 
+### Manage inventory (admins)
+
+Users with the `admin` role see two tabs, **Shop** and **Manage inventory**. A user's roles are listed in the user popup. The inventory tab is an editable table of all books, and it uses the `AdminService` REST API (`/rest/admin`):
+
+- **Edit:** change title, author, genre, stock, price or currency inline. Changed rows are highlighted; **Save** stores them and **↺** discards the changes.
+- **Restock:** **+10** adds 10 to a book's stock and saves straight away.
+- **Add book:** fill in the last row and click **Add book**. The ID is assigned automatically by `srv/admin-service.js`.
+- **Delete:** **✕** deletes a book, after a confirmation.
+- **Filter:** filter by title or author, or show only books with low stock (< 5).
+
+The server validates every change, and errors appear under the row. The rules are in `srv/admin-constraints.cds`: price must be between 1 and 111, stock must be ≥ 0, and the author must exist. The shop list refreshes automatically after each change.
+
+Locally (`cds watch`), log in as `alice` (admin) to see the tab. `fred` has no admin role.
+
 ### Unsubscribe
 
 Delete the subscription in the consumer subaccount. This deletes the route and drops the tenant's HDI container.
