@@ -1,7 +1,18 @@
 {
   "welcomeFile": "app/vue/index.html",
   "authenticationMethod": "route",
+  "logout": {
+    "logoutEndpoint": "/do/logout",
+    "logoutPage": "/app/vue/logout.html"
+  },
   "routes": [
+    {
+      "source": "^/app/vue/logout.html$",
+      "target": "vue/logout.html",
+      "localDir": "resources",
+      "authenticationType": "none",
+      "cacheControl": "no-cache, no-store, must-revalidate"
+    },
     {
       "source": "^/app/(.*)$",
       "target": "$1",

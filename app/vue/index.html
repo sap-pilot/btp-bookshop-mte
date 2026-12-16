@@ -8,6 +8,14 @@
     .hovering tr:hover td { color:cyan; background: #123; cursor: pointer; }
     .succeeded { color:teal; padding-right: 11px; }
     .failed { color:red; padding-right: 11px; }
+    .userbar { position: fixed; top: 0; right: 0; left: 0; padding: 8px 16px; text-align: right; }
+    .userbar button { margin: 0 0 0 6px; padding: 4px 12px; }
+    dialog.user { padding: 24px 28px; border: 1px solid #888; border-radius: 6px; min-width: 420px; }
+    dialog.user::backdrop { background: rgba(0,0,0,.45); }
+    dialog.user th { text-align: left; padding-right: 16px; white-space: nowrap; }
+    dialog.user td { word-break: break-all; }
+    dialog.user .actions { text-align: right; margin-top: 16px; }
+    dialog.user .actions button { margin: 0 0 0 6px; }
   </style>
   <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
   <script type="module" src="app.js"></script>
@@ -15,6 +23,32 @@
 
 <body class="small-container", style="margin-top: 70px;">
   <div id='app'>
+
+    <div class="userbar" v-if="user">
+      <button class="muted-button" @click="showUser()" title="Show details of the logged-in user"> {{ userLabel }} </button>
+      <button class="muted-button" v-if="!local" @click="logoff()" title="End the session for this user"> Log off </button>
+    </div>
+
+    <dialog class="user" ref="userDialog" @click.self="$refs.userDialog.close()">
+      <h4> Logged-in user </h4>
+      <table v-if="user">
+        <tr><th> User ID </th><td> {{ user.id }} </td></tr>
+        <tr v-if="user.name"><th> Name </th><td> {{ user.name }} </td></tr>
+        <tr><th> Email </th><td> {{ user.email || '–' }} </td></tr>
+        <tr><th> Identity provider </th><td> {{ user.origin || '–' }} </td></tr>
+        <tr><th> Tenant (zone) </th><td> {{ user.tenant || '–' }} </td></tr>
+        <tr v-if="user.subdomain"><th> Subdomain </th><td> {{ user.subdomain }} </td></tr>
+        <tr><th> Roles </th><td> {{ user.roles?.length ? user.roles.join(', ') : '–' }} </td></tr>
+        <tr v-if="user.loginTime"><th> Logged in at </th><td> {{ new Date(user.loginTime).toLocaleString() }} </td></tr>
+        <tr v-if="user.expiresAt"><th> Token expires </th><td> {{ new Date(user.expiresAt).toLocaleString() }} </td></tr>
+      </table>
+      <p v-if="local"><small> Running locally with mocked users: log off is handled by the approuter on BTP. </small></p>
+      <div class="actions">
+        <button class="muted-button" @click="$refs.userDialog.close()"> Close </button>
+        <button v-if="!local" class="muted-button" @click="logoff(true)" title="Log off and log in as another user"> Switch user </button>
+        <button v-if="!local" @click="logoff()" title="End the session for this user"> Log off </button>
+      </div>
+    </dialog>
 
     <h1> Capire Books </h1>
 

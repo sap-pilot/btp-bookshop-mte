@@ -1,4 +1,4 @@
-import { createApp, reactive, ref } from "https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js"
+import { createApp, reactive, ref, computed } from "https://unpkg.com/vue@3/dist/vue.esm-browser.prod.js"
 import cds from './cap.js'
 
 const { GET, POST } = cds.connect.to ('/rest/browse')
@@ -9,8 +9,24 @@ createApp ({ setup() {
   const stars = [ '☆☆☆☆☆', '★☆☆☆☆', '★★☆☆☆', '★★★☆☆', '★★★★☆', '★★★★★' ]
   const books = ref([]), details = ref()
   const order = reactive({ quantity:1 })
+  const user = ref(), userDialog = ref()
+  const local = computed (() => user.value?.origin === 'mocked')
+  const userLabel = computed (() => {
+    const u = user.value; if (!u) return ''
+    return `${u.email || u.id}${u.origin ? ` (${u.origin})` : ''}`
+  })
 
-  return { books, details, order, stars,
+  // Current user incl. identity provider, see srv/user-service.cds
+  cds.connect.to ('/rest/user') .GET ('me()') .then (u => user.value = u) .catch (e => console.warn ('user info not available:', e.message))
+
+  return { books, details, order, stars, user, userDialog, userLabel, local,
+
+    showUser() { userDialog.value.showModal() },
+
+    /** Central logout via approuter (ends approuter + XSUAA/IdP session); switch=true goes straight back to login */
+    logoff (switchUser) {
+      location.href = '/do/logout' + (switchUser ? '?switch=1' : '')
+    },
 
     async fetch (terms) {
       let q = `ListOfBooks`

@@ -91,6 +91,27 @@ npm run deploy         # = cf deploy mta_archives/btp-bookshop-mte.mtar
    - *Go to Application* opens `https://<subdomain>-<approuter-host>.<domain>/app/vue/index.html`.
 3. To use the `AdminService` (`/admin`, `/rest/admin`), create a role collection in the consumer subaccount with the **Admin** role template of this app, and assign it to the users who need it.
 
+### Current user, log off / switch user
+
+The top bar shows the logged-in user as **`email (identity provider)`**, for example `jane.doe@example.com (sap.default)`. `sap.default` is SAP ID service; `sap.custom` or your own origin key means IAS or another IdP.
+
+Clicking the user button opens a modal with these details:
+
+- user ID, name and email
+- identity provider (the token's `origin`)
+- tenant zone ID and subdomain
+- roles
+- login time and token expiry
+
+The modal has two buttons:
+
+- **Log off** calls the approuter's central logout endpoint `/do/logout` (configured in `app/router/xs-app.json`). This ends both the approuter session and the XSUAA/IdP session. It then redirects to the public page `/app/vue/logout.html`, which offers *Log in again*. The top bar has a **Log off** button too.
+- **Switch user** logs off the same way with `?switch=1`. The logoff page then goes straight back to the app, which shows the login page so you can sign in as a different user.
+
+The details come from `GET /rest/user/me` (`srv/user-service.cds`), which reads the XSUAA token that the approuter forwards to the CAP service.
+
+With `cds watch`, the bar shows mocked users with IdP `mocked`. There's no approuter in that setup, so the log off buttons are hidden.
+
 ### Unsubscribe
 
 Delete the subscription in the consumer subaccount. This deletes the route and drops the tenant's HDI container.

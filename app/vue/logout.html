@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title> Capire Books - Logged off </title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/primitive-ui/dist/css/main.css">
+  <script>
+    // "Switch user" passes ?switch=1 through the approuter logout:
+    // the session is gone, so going back to the app shows the login page again
+    if (new URLSearchParams(location.search).has('switch')) location.replace('/')
+  </script>
+</head>
+<body class="small-container" style="margin-top: 70px;">
+  <h1> Capire Books </h1>
+  <p> You have been logged off. </p>
+  <p><a href="/" class="button"> Log in again </a></p>
+</body>
+</html>
