@@ -1,0 +1,41 @@
+{
+  "name": "btp-bookshop-mte",
+  "version": "1.0.0",
+  "description": "Multi-tenant (SaaS) variant of the capire bookshop sample for SAP BTP Cloud Foundry.",
+  "private": true,
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@cap-js/hana": "^3",
+    "@sap/cds": "^10",
+    "@sap/cds-mtxs": "^4",
+    "@sap/xssec": "^4"
+  },
+  "devDependencies": {
+    "@cap-js/sqlite": "^3",
+    "@sap/cds-dk": "^10"
+  },
+  "scripts": {
+    "start": "cds-serve",
+    "watch": "cds watch",
+    "build:ui": "node -e \"require('fs').cpSync('app/vue','app/router/resources/vue',{recursive:true})\"",
+    "build:cds": "cds build --production",
+    "build": "mbt build -t mta_archives --mtar btp-bookshop-mte.mtar",
+    "deploy": "cf deploy mta_archives/btp-bookshop-mte.mtar",
+    "undeploy": "cf undeploy btp-bookshop-mte --delete-services --delete-service-keys --delete-service-brokers"
+  },
+  "cds": {
+    "profile": "with-mtx-sidecar",
+    "requires": {
+      "[production]": {
+        "auth": "xsuaa",
+        "multitenancy": true
+      },
+      "[with-mtx]": {
+        "multitenancy": true
+      }
+    }
+  }
+}

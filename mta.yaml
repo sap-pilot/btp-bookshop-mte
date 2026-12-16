@@ -1,0 +1,168 @@
+_schema-version: 3.3.0
+ID: btp-bookshop-mte
+version: 1.0.0
+description: "Multi-tenant capire bookshop (SaaS) with per-subscriber routes"
+parameters:
+  enable-parallel-deployments: true
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+        - npm run build:ui
+
+modules:
+  # ---------------------------------------------------------------------------
+  # CAP service (bookshop OData/REST/HCQL), tenant-aware via HDI containers
+  # ---------------------------------------------------------------------------
+  - name: btp-bookshop-mte-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      instances: 1
+      memory: 256M
+      buildpack: nodejs_buildpack
+    build-parameters:
+      builder: npm-ci
+      ignore:
+        - default-*.json
+        - .env
+        - "*node_modules*"
+    provides:
+      - name: srv-api
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: btp-bookshop-mte-auth
+      - name: btp-bookshop-mte-db
+
+  # ---------------------------------------------------------------------------
+  # MTX sidecar: SaaS registry callbacks, tenant HDI deployment (incl. CSV
+  # content), plus custom handlers that create / delete the subscriber's route
+  # through the CF API (destination BTP_CFAPI)
+  # ---------------------------------------------------------------------------
+  - name: btp-bookshop-mte-mtx
+    type: nodejs
+    path: gen/mtx/sidecar
+    parameters:
+      instances: 1
+      memory: 256M
+      disk-quota: 512M
+      buildpack: nodejs_buildpack
+    build-parameters:
+      builder: npm-ci
+      ignore:
+        - default-*.json
+        - .env
+        - "*node_modules*"
+    requires:
+      - name: btp-bookshop-mte-auth
+      - name: btp-bookshop-mte-db
+      - name: btp-bookshop-mte-registry
+      - name: btp-bookshop-mte-destination
+      - name: app-api
+        properties:
+          SUBSCRIPTION_URL: ~{app-protocol}://\${tenant_subdomain}-~{app-uri}
+          APPROUTER_APP_NAME: ~{app-name}
+          APPROUTER_HOST: ~{app-host}
+          APPROUTER_DOMAIN: ~{app-domain}
+          CF_API_DESTINATION: BTP_CFAPI
+    hooks:
+      - name: upgrade-all
+        type: task
+        phases:
+          - blue-green.application.before-start.idle
+          - deploy.application.before-start
+        parameters:
+          name: upgrade
+          memory: 512M
+          disk-quota: 768M
+          command: cds-mtx upgrade '*'
+    provides:
+      - name: mtx-api
+        properties:
+          mtx-url: ${default-url}
+
+  # ---------------------------------------------------------------------------
+  # Approuter: entry point for all subscribers (<subdomain>-<host>.<domain>)
+  # ---------------------------------------------------------------------------
+  - name: btp-bookshop-mte
+    type: approuter.nodejs
+    path: app/router
+    parameters:
+      # IMPORTANT: keeps the per-tenant routes created at subscription time
+      # when the MTA is redeployed
+      keep-existing-routes: true
+      memory: 256M
+      disk-quota: 256M
+    properties:
+      TENANT_HOST_PATTERN: "^(.*)-${default-uri}"
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: btp-bookshop-mte-auth
+    provides:
+      - name: app-api
+        properties:
+          app-protocol: ${protocol}
+          app-uri: ${default-uri}
+          app-host: ${default-host}
+          app-domain: ${default-domain}
+          app-name: ${app-name}
+
+resources:
+  - name: btp-bookshop-mte-auth
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: btp-bookshop-mte-${org}-${space}
+        tenant-mode: shared
+        oauth2-configuration:
+          credential-types:
+            - "binding-secret"
+            - "x509"
+          redirect-uris:
+            - https://*~{app-api/app-uri}/**
+    requires:
+      - name: app-api
+
+  - name: btp-bookshop-mte-db
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: service-manager
+      service-plan: container
+
+  - name: btp-bookshop-mte-destination
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: destination
+      service-plan: lite
+
+  - name: btp-bookshop-mte-registry
+    type: org.cloudfoundry.managed-service
+    requires:
+      - name: mtx-api
+    parameters:
+      service: saas-registry
+      service-plan: application
+      config:
+        xsappname: btp-bookshop-mte-${org}-${space}
+        appName: btp-bookshop-mte-${org}-${space}
+        displayName: Bookshop MTE
+        description: Multi-tenant capire bookshop sample
+        category: CAP Samples
+        appUrls:
+          getDependencies: ~{mtx-api/mtx-url}/-/cds/saas-provisioning/dependencies
+          onSubscription: ~{mtx-api/mtx-url}/-/cds/saas-provisioning/tenant/{tenantId}
+          onSubscriptionAsync: true
+          onUnSubscriptionAsync: true
+          onUpdateDependenciesAsync: true
+          callbackTimeoutMillis: 300000

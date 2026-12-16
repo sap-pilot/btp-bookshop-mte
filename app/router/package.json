@@ -1,0 +1,16 @@
+{
+  "name": "btp-bookshop-mte-approuter",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@sap/approuter": "^23"
+  },
+  "scripts": {
+    "start": "node node_modules/@sap/approuter/approuter.js"
+  },
+  "overrides": {
+    "ws": "^8.22.3"
+  }
+}
