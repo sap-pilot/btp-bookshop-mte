@@ -10,3 +10,5 @@ default-*.json
 *.sqlite
 db.sqlite*
 .DS_Store
+
+Makefile*
