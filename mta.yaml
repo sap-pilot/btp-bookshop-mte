@@ -96,6 +96,12 @@ modules:
       keep-existing-routes: true
       memory: 256M
       disk-quota: 256M
+    build-parameters:
+      # node_modules are installed by the CF Node.js buildpack during staging
+      ignore:
+        - default-*.json
+        - .env
+        - "*node_modules*"
     properties:
       TENANT_HOST_PATTERN: "^(.*)-${default-uri}"
     requires:
